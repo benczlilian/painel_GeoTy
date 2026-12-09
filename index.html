@@ -4,9 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#efebd6">
-  <title>Painel de usabilidade · GeoTy</title>
+  <title>Painel de usabilidade · GeoTy (prévia dez/2026)</title>
   <meta name="description" content="Métricas de usabilidade do Story Map «Curitiba: Mapas e Memórias»: eficácia, eficiência, fricções, satisfação e carga de trabalho, desktop × smartphone.">
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/friccao_telemetria.css">
+  <style>
+    /* Botões do topo: Story Map avaliado e tutorial (abrem fora do painel) */
+    .storymaps { display: flex; flex-direction: column; gap: .5rem; flex: none; width: min(100%, 300px); margin: 0; }
+    .btn-sm { display: flex; justify-content: space-between; align-items: center; gap: .75rem; min-height: 44px; padding: .5rem .85rem; border-radius: 10px; border: 1px solid var(--ink-2); text-decoration: none; line-height: 1.25; }
+    .btn-sm span { display: flex; flex-direction: column; }
+    .btn-sm small { font-size: .74rem; opacity: .85; }
+    .btn-sm strong { font-size: .92rem; font-weight: 600; }
+    .btn-sm .seta { font-size: 1rem; flex: none; }
+    .btn-sm.primario { background: var(--ink-2); color: #fff; }
+    .btn-sm.primario:hover { background: var(--ink); }
+    .btn-sm.secundario { background: var(--surface); color: var(--ink); }
+    .btn-sm.secundario:hover { background: var(--wash); }
+    .btn-sm:focus-visible { outline: 2px solid var(--marca-3); outline-offset: 2px; }
+    @media (max-width: 640px) { .storymaps { width: 100%; } }
+    @media print { .storymaps { display: none; } }
+  </style>
   <link rel="icon" href="media/pinhao2.png">
 </head>
 <body>
@@ -18,6 +35,10 @@
       <h1>Painel de usabilidade — GeoTy</h1>
       <p class="subtitulo">60 testes de usabilidade com think-aloud, telemetria, perguntas abertas pós-uso e NASA-TLX. Cada participante usou um só dispositivo.</p>
     </div>
+    <nav class="storymaps" aria-label="Story Maps da pesquisa">
+      <a class="btn-sm primario" href="http://www.labgeolivre.ufpr.br/curityba+poty/" target="_blank" rel="noopener"><span><small>Story Map testado</small><strong>Geoty: Curityba + Poty</strong></span><span class="seta" aria-hidden="true">↗</span></a>
+      <a class="btn-sm secundario" href="http://www.labgeolivre.ufpr.br/curityba+poty/tutorial.html" target="_blank" rel="noopener"><span><small>Tutorial</small><strong>Um Defeito de Cor</strong></span><span class="seta" aria-hidden="true">↗</span></a>
+    </nav>
   </header>
 
   <p id="aviso-provisorio" class="aviso" hidden>Dados quantitativos marcados como <strong>provisórios</strong> na origem. As comparações são descritivas.</p>
@@ -42,15 +63,34 @@
   </nav>
 
   <nav class="indice" aria-label="Seções">
-    <a href="#visao">Visão geral</a><a href="#eficacia">Eficácia</a><a href="#eficiencia">Eficiência</a>
-    <a href="#interacoes">Interações</a><a href="#friccoes">Fricções</a><a href="#llms">Uso das LLMs</a><a href="#satisfacao">Satisfação</a>
-    <a href="#carga">Carga de trabalho</a><a href="#perfil">Perfil × métricas</a><a href="#sessoes">Sessões</a>
+    <a href="#visao">Visão geral</a><a href="#tarefa">Comparação por tarefa</a><a href="#eficacia">Eficácia</a><a href="#eficiencia">Eficiência</a><a href="#satisfacao">Satisfação</a><a href="#friccoes">Fricções</a>
+    <a href="#interacoes">Interações</a><a href="#carga">Carga de trabalho</a><a href="#perfil">Perfil × métricas</a><a href="#llms">Uso das LLMs</a><a href="#sessoes">Sessões</a><a href="#friccao-telemetria" class="indice-destaque">Fricção × telemetria</a>
   </nav>
 
   <main id="conteudo">
     <section id="visao" aria-labelledby="h-visao">
       <h2 id="h-visao">Visão geral</h2>
       <div id="kpis" class="kpis"></div>
+    </section>
+
+    <section id="tarefa" aria-labelledby="h-tarefa">
+      <h2 id="h-tarefa">Comparação por tarefa</h2>
+      <p class="intro">Escolha uma tarefa para ver, lado a lado por dispositivo, conclusão, interação esperada, tempo, telemetria, fricção e um episódio que ajuda a interpretar o resultado. Os filtros do topo valem aqui; os números são os mesmos das seções detalhadas.</p>
+      <fieldset id="sel-tarefa" class="sel-tarefa">
+        <legend>Tarefa</legend>
+        <div class="segmentado" role="radiogroup">
+        <label><input type="radio" name="tarefa" value="T1" checked><span>T1</span></label>
+        <label><input type="radio" name="tarefa" value="T2"><span>T2</span></label>
+        <label><input type="radio" name="tarefa" value="T3"><span>T3</span></label>
+        <label><input type="radio" name="tarefa" value="T4"><span>T4</span></label>
+        <label><input type="radio" name="tarefa" value="T5"><span>T5</span></label>
+        <label><input type="radio" name="tarefa" value="T6"><span>T6</span></label>
+        </div>
+      </fieldset>
+      <div class="cartao largo ct-cabecalho" id="ct-cabecalho"></div>
+      <div class="ct-colunas" id="ct-colunas"></div>
+      <div class="cartao largo sintese" id="ct-leitura"></div>
+      <figure class="cartao largo" id="c-resumo-tarefas"></figure>
     </section>
 
     <section id="eficacia" aria-labelledby="h-eficacia">
@@ -64,21 +104,65 @@
     <section id="eficiencia" aria-labelledby="h-eficiencia">
       <h2 id="h-eficiencia">Eficiência</h2>
       <figure class="cartao largo" id="c-tempos"></figure>
+      <figure class="cartao largo" id="c-sessao-tempo"></figure>
     </section>
 
-    <section id="interacoes" aria-labelledby="h-interacoes">
-      <h2 id="h-interacoes">Interações registradas (telemetria)</h2>
-      <figure class="cartao largo" id="c-telemetria"></figure>
-      <figure class="cartao largo" id="c-posthog"></figure>
+    <section id="satisfacao" aria-labelledby="h-satisfacao">
+      <h2 id="h-satisfacao">Satisfação (perguntas abertas pós-uso)</h2>
+      <div class="filtros-locais" role="group" aria-label="Ordem dos temas">
+        <label>Ordenar temas por <select id="sel-temas"></select></label>
+      </div>
+      <div class="grade">
+        <figure class="cartao" id="c-polaridade"></figure>
+        <figure class="cartao" id="c-temas"></figure>
+      </div>
+      <figure class="cartao largo" id="c-sat-casos"></figure>
     </section>
 
     <section id="friccoes" aria-labelledby="h-friccoes">
       <h2 id="h-friccoes">Fricções</h2>
+      <p class="ponte">O que a telemetria confirma, complementa ou não alcança em cada padrão está em <a href="#friccao-telemetria">Fricção × telemetria</a>, no fim da página.</p>
+      <div class="filtros-locais" role="group" aria-label="Ordem dos padrões">
+        <label>Ordenar padrões por <select id="sel-ordem"></select></label>
+      </div>
       <figure class="cartao largo" id="c-padroes"></figure>
+      <figure class="cartao largo" id="c-padroes-dif"></figure>
       <div class="grade">
         <figure class="cartao" id="c-friccao-tarefa"></figure>
         <figure class="cartao" id="c-impacto"></figure>
       </div>
+      <h3 class="subsecao">Interpretação cartográfica</h3>
+      <div class="filtros-locais" role="group" aria-label="Categoria de consulta">
+        <label>Consultar por <select id="sel-faceta"></select></label>
+      </div>
+      <figure class="cartao largo" id="c-carto"></figure>
+    </section>
+
+    <section id="interacoes" aria-labelledby="h-interacoes">
+      <h2 id="h-interacoes">Interações registradas (telemetria)</h2>
+      <p class="ponte">Esta seção conta ações. Para ver as ações ligadas aos episódios de fricção, abra <a href="#friccao-telemetria">Fricção × telemetria</a>, no fim da página.</p>
+      <figure class="cartao largo" id="c-telemetria"></figure>
+      <figure class="cartao largo" id="c-posthog"></figure>
+    </section>
+
+    <section id="carga" aria-labelledby="h-carga">
+      <h2 id="h-carga">Carga de trabalho percebida (NASA-TLX)</h2>
+      <figure class="cartao largo" id="c-nasa"></figure>
+      <figure class="cartao largo" id="c-nasa-cruz"></figure>
+    </section>
+
+    <section id="perfil" aria-labelledby="h-perfil">
+      <h2 id="h-perfil">Perfil dos participantes × métricas</h2>
+      <div class="filtros-locais" role="group" aria-label="Escolhas do cruzamento">
+        <label>Característica <select id="sel-carac"></select></label>
+        <label>Métrica <select id="sel-metrica"></select></label>
+      </div>
+      <p class="intro" id="perfil-aviso"></p>
+      <div class="grade">
+        <figure class="cartao" id="c-composicao"></figure>
+        <figure class="cartao" id="c-cruzamento"></figure>
+      </div>
+      <figure class="cartao largo" id="c-perfil-tabela"></figure>
     </section>
 
     <section id="llms" aria-labelledby="h-llms">
@@ -102,41 +186,32 @@
         <figure class="cartao" id="c-llm-consenso"></figure>
       </div>
       <figure class="cartao largo" id="c-llm-padroes"></figure>
+      <figure class="cartao largo" id="c-llm-exemplos"></figure>
       <div class="grade">
         <figure class="cartao" id="c-llm-lote"></figure>
         <figure class="cartao" id="c-llm-estilo"></figure>
       </div>
     </section>
 
-    <section id="satisfacao" aria-labelledby="h-satisfacao">
-      <h2 id="h-satisfacao">Satisfação (perguntas abertas pós-uso)</h2>
-      <div class="grade">
-        <figure class="cartao" id="c-polaridade"></figure>
-        <figure class="cartao" id="c-temas"></figure>
-      </div>
-    </section>
-
-    <section id="carga" aria-labelledby="h-carga">
-      <h2 id="h-carga">Carga de trabalho percebida (NASA-TLX)</h2>
-      <figure class="cartao largo" id="c-nasa"></figure>
-    </section>
-
-    <section id="perfil" aria-labelledby="h-perfil">
-      <h2 id="h-perfil">Perfil dos participantes × métricas</h2>
-      <div class="filtros-locais" role="group" aria-label="Escolhas do cruzamento">
-        <label>Característica <select id="sel-carac"></select></label>
-        <label>Métrica <select id="sel-metrica"></select></label>
-      </div>
-      <div class="grade">
-        <figure class="cartao" id="c-composicao"></figure>
-        <figure class="cartao" id="c-cruzamento"></figure>
-      </div>
-      <figure class="cartao largo" id="c-perfil-tabela"></figure>
-    </section>
-
     <section id="sessoes" aria-labelledby="h-sessoes">
       <h2 id="h-sessoes">Sessões</h2>
       <div class="cartao largo" id="c-sessoes"></div>
+    </section>
+
+    <section id="friccao-telemetria" aria-labelledby="h-friccao-telemetria">
+      <h2 id="h-friccao-telemetria">Fricção × telemetria</h2>
+      <p class="intro">Cruza cada episódio de fricção consolidado (transcrição think-aloud) com o que a telemetria registrou no mesmo trecho: JavaScript do Story Map e PostHog. Mostra onde o registro de ações confirma ou detalha a fricção relatada, onde ele só dá contexto e onde não alcança. Os filtros do topo valem aqui. Os números por tarefa também aparecem, separados, nos blocos Telemetria e Fricção da <a href="#tarefa">Comparação por tarefa</a>.</p>
+      <div class="cartao largo sintese" id="ft-sintese"></div>
+      <div id="ft-kpis" class="kpis"></div>
+      <figure class="cartao largo" id="ft-relacao"></figure>
+      <figure class="cartao largo" id="ft-padroes"></figure>
+      <figure class="cartao largo" id="ft-tarefas"></figure>
+      <figure class="cartao largo" id="ft-sessoes"></figure>
+      <figure class="cartao largo" id="ft-heuristicas"></figure>
+      <figure class="cartao largo" id="ft-exemplos"></figure>
+      <h3 class="subsecao">Diretrizes: o que a telemetria sustenta em cada uma</h3>
+      <p class="intro">Texto da coluna «telemetria» da aba Diretrizes do consolidado. As contagens citadas valem para todas as sessões com telemetria JS (30 desktop, 29 smartphone) e não mudam com os filtros do topo.</p>
+      <div id="ft-diretrizes" class="diretrizes"></div>
     </section>
 
   </main>
@@ -145,7 +220,9 @@
   <div id="tooltip" class="tooltip" role="status" hidden></div>
 
   <script src="data/dados.js"></script>
+  <script src="data/friccao_telemetria.js"></script>
   <script src="assets/charts.js"></script>
   <script src="assets/app.js"></script>
+  <script src="assets/friccao_telemetria.js"></script>
 </body>
 </html>

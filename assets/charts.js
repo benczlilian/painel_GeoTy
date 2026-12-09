@@ -73,6 +73,7 @@
     t.style.top = Math.max(8, y) + "px";
   }
   function esconder() { tip().hidden = true; }
+  document.addEventListener("click", () => { const t = tip(); if (t) t.hidden = true; });
   function ligarTip(g, conteudo, rotuloAcessivel) {
     g.setAttribute("tabindex", "0");
     g.setAttribute("role", "img");
@@ -80,6 +81,7 @@
     g.addEventListener("pointermove", (e) => mostrar(conteudo(), e.clientX, e.clientY));
     g.addEventListener("pointerleave", esconder);
     g.addEventListener("focus", () => { const r = g.getBoundingClientRect(); mostrar(conteudo(), r.right, r.top); });
+    g.addEventListener("click", (e) => { e.stopPropagation(); const r = g.getBoundingClientRect(); mostrar(conteudo(), Math.min(r.right, window.innerWidth - 20), r.top); });
     g.addEventListener("blur", esconder);
   }
 
@@ -89,7 +91,10 @@
     const cap = h("figcaption", {}, fig);
     h("h3", {}, cap, o.titulo);
     if (o.sub) h("p", { class: "sub" }, cap, o.sub);
-    if (o.series && o.series.length > 1) legenda(fig, o.series, o.marca || "barra");
+    if ((o.series && o.series.length > 1) || o.extraLegenda) {
+      const lg = legenda(fig, o.series && o.series.length > 1 ? o.series : [], o.marca || "barra");
+      for (const [tipo, texto] of o.extraLegenda || []) itemLegenda(lg, tipo, texto);
+    }
     const corpo = h("div", { class: "grafico" }, fig);
     return corpo;
   }
@@ -104,6 +109,14 @@
       it.appendChild(document.createTextNode(se.rotulo));
     }
     return l;
+  }
+  function itemLegenda(l, tipo, texto) {
+    const it = h("span", {}, l);
+    const sv = s("svg", { width: 18, height: 10, "aria-hidden": "true" }, it);
+    if (tipo === "mediana") s("line", { x1: 1, x2: 17, y1: 5, y2: 5, stroke: "var(--ink)", "stroke-width": 2, "stroke-linecap": "round" }, sv);
+    else if (tipo === "contorno") s("rect", { x: 1, y: 1, width: 16, height: 8, rx: 2, fill: "none", stroke: "var(--ink)", "stroke-width": 1.5 }, sv);
+    it.appendChild(document.createTextNode(texto));
+    return it;
   }
   function tabela(fig, cab, linhas, o) {
     const d = h("details", { class: "tabela" }, fig);
@@ -197,7 +210,7 @@
     s("line", { x1: meio, x2: meio, y1: topo - 4, y2: H - base + 4, class: "base-linha" }, svg);
     o.linhas.forEach((l, i) => {
       const y0 = topo + i * linhaH;
-      txt(svg, rotW - 8, y0 + linhaH / 2 + 4, cortar(l.rotulo, rotW - 10), { "text-anchor": "end" });
+      txt(svg, rotW - 8, y0 + linhaH / 2 + 4, cortar(l.rotulo, rotW - 10), { "text-anchor": "end", class: l.destaque ? "rotulo-forte" : null });
       o.series.forEach((se, j) => {
         const y = y0 + pad + j * (barra + folga);
         for (const lado of ["esq", "dir"]) {
@@ -239,8 +252,7 @@
     o.grupos.forEach((gr, i) => {
       const cx = esq + grupoW * (i + 0.5);
       txt(svg, cx, H - base + 16, grupoW < 100 ? (gr.chave || gr.rotulo) : gr.rotulo, { "text-anchor": "middle", class: "rotulo rotulo-forte" });
-      const ns = o.series.map((se) => `${o.series.length > 1 ? se.curto + " " : ""}${(o.pontos(gr, se) || []).length}`).join(" · ");
-      txt(svg, cx, H - base + 31, "n " + ns, { "text-anchor": "middle", class: "eixo" });
+      if (o.rotuloBase) txt(svg, cx, H - base + 31, o.rotuloBase(gr), { "text-anchor": "middle", class: "eixo" });
       const nS = o.series.length;
       o.series.forEach((se, j) => {
         const off = nS > 1 ? (j - (nS - 1) / 2) * Math.min(34, grupoW / 3) : 0;
@@ -256,6 +268,8 @@
         const med = o.mediana(gr, se);
         if (med !== null && med !== undefined) {
           s("line", { x1: cx + off - 11, x2: cx + off + 11, y1: y(med), y2: y(med), stroke: "var(--ink)", "stroke-width": 2, "stroke-linecap": "round" }, svg);
+        } else if (o.semPontos) {
+          txt(svg, cx + off, y(0) - 6, o.semPontos(gr, se), { "text-anchor": "middle", class: "eixo" });
         }
       });
     });
@@ -327,5 +341,65 @@
     return svg;
   }
 
-  window.Graf = { s, h, txt, cartao, legenda, tabela, nota, barrasH, divergente, tira, calor, intervalo, mostrar, esconder, nf, pf };
+  /* ---------- diferença em pontos percentuais (smartphone − desktop) ----------
+     o.linhas: [{chave, rotulo}], o.valor(l) -> {v (pp), texto, tip} | null; o.max (pp) */
+  function diferenca(corpo, o) {
+    const W = Math.max(300, corpo.clientWidth || 600);
+    const linhaH = 22, topo = 20, base = 22;
+    const esq = Math.min(Math.max(60, Math.max(...o.linhas.map((l) => largura(l.rotulo))) + 12), W * (o.fracRotulo || 0.42));
+    const pw = W - esq - 16, meio = esq + pw / 2, max = o.max || 60;
+    const x = (v) => meio + (v / max) * (pw / 2 - 30);
+    const H = topo + o.linhas.length * linhaH + base;
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "group", "aria-label": o.aria || "" }, corpo);
+    txt(svg, meio - 6, 12, o.rotuloEsq || "← maior no desktop", { "text-anchor": "end", class: "rotulo" });
+    txt(svg, meio + 6, 12, o.rotuloDir || "maior no smartphone →", { class: "rotulo" });
+    const gE = s("g", { class: "eixo" }, svg);
+    for (const t of o.ticks || [-max, -max / 2, 0, max / 2, max]) {
+      s("line", { x1: x(t), x2: x(t), y1: topo, y2: H - base + 4, class: t === 0 ? "base-linha" : "grade-linha" }, gE);
+      txt(gE, x(t), H - 6, `${t > 0 ? "+" : ""}${nf.format(t)}`, { "text-anchor": "middle" });
+    }
+    o.linhas.forEach((l, i) => {
+      const y0 = topo + i * linhaH;
+      const r = txt(svg, esq - 8, y0 + linhaH / 2 + 4, cortar(l.rotulo, esq - 10), { "text-anchor": "end", class: l.destaque ? "rotulo-forte" : null });
+      if (l.rotuloLongo) { const tt = s("title", {}, r); tt.textContent = l.rotuloLongo; }
+      const val = o.valor(l);
+      if (!val) return;
+      const g = s("g", { class: "marca" }, svg);
+      s("rect", { x: esq, y: y0 + 2, width: pw, height: linhaH - 4, class: "alvo" }, g);
+      const cls = val.v >= 0 ? "smartphone" : "desktop";
+      const w = Math.abs(x(val.v) - meio), alt = 10, yy = y0 + (linhaH - alt) / 2;
+      if (val.v >= 0) barraH(g, meio, yy, w, alt, `pintura fill-${cls}`); else barraHEsq(g, meio, yy, w, alt, `pintura fill-${cls}`);
+      txt(g, val.v >= 0 ? meio + w + 5 : meio - w - 5, yy + alt - 1, val.texto, { class: "rotulo", "text-anchor": val.v >= 0 ? "start" : "end" });
+      ligarTip(g, () => val.tip || { titulo: l.rotuloLongo || l.rotulo, linhas: [{ valor: val.texto, rotulo: "smartphone − desktop" }] }, `${l.rotuloLongo || l.rotulo}: ${val.texto}`);
+    });
+    return svg;
+  }
+
+  /* ---------- dispersão (uma série por painel; pontos com leve deslocamento em valores repetidos) ---------- */
+  function dispersao(corpo, o) {
+    const W = Math.max(240, corpo.clientWidth || 360);
+    const esq = 46, dir = 10, topo = 10, base = 38, H = o.altura || 220;
+    const pw = W - esq - dir, ph = H - topo - base;
+    const x = (v) => esq + ((v - (o.xmin || 0)) / (o.xmax - (o.xmin || 0))) * pw;
+    const y = (v) => topo + ph - ((v - (o.ymin || 0)) / (o.ymax - (o.ymin || 0))) * ph;
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "group", "aria-label": o.aria || "" }, corpo);
+    const gE = s("g", { class: "eixo" }, svg);
+    for (const t of o.yticks) { s("line", { x1: esq, x2: W - dir, y1: y(t), y2: y(t), class: "grade-linha" }, gE); txt(gE, esq - 6, y(t) + 4, nf.format(t), { "text-anchor": "end" }); }
+    for (const t of o.xticks) { s("line", { x1: x(t), x2: x(t), y1: topo, y2: topo + ph, class: "grade-linha" }, gE); txt(gE, x(t), topo + ph + 14, o.xformato ? o.xformato(t) : nf.format(t), { "text-anchor": "middle" }); }
+    s("line", { x1: esq, x2: W - dir, y1: topo + ph, y2: topo + ph, class: "base-linha" }, svg);
+    txt(svg, esq + pw / 2, H - 4, o.xrotulo, { "text-anchor": "middle", class: "eixo" });
+    if (o.yrotulo) { const t = txt(svg, 12, topo + ph / 2, o.yrotulo, { "text-anchor": "middle", class: "eixo" }); t.setAttribute("transform", `rotate(-90 12 ${topo + ph / 2})`); }
+    const vistos = {};
+    for (const p of o.pontos) {
+      const k = `${p.x}|${p.y}`; const n = vistos[k] = (vistos[k] || 0) + 1;
+      const dx = n > 1 ? ((n % 2 ? 1 : -1) * Math.ceil((n - 1) / 2) * 5) : 0;
+      const g = s("g", { class: "marca" }, svg);
+      s("circle", { cx: x(p.x) + dx, cy: y(p.y), r: 10, class: "alvo" }, g);
+      s("circle", { cx: x(p.x) + dx, cy: y(p.y), r: 4, class: `pintura ring fill-${p.classe || o.classe}` }, g);
+      ligarTip(g, () => ({ titulo: p.rotulo, linhas: [{ classe: p.classe || o.classe, valor: o.ytexto(p.y), rotulo: o.yrotulo }, { valor: o.xtexto(p.x), rotulo: o.xrotulo }] }), `${p.rotulo}: ${o.yrotulo} ${p.y}, ${o.xrotulo} ${p.x}`);
+    }
+    return svg;
+  }
+
+  window.Graf = { s, h, txt, cartao, legenda, itemLegenda, tabela, nota, barrasH, divergente, tira, calor, intervalo, diferenca, dispersao, mostrar, esconder, nf, pf };
 })();

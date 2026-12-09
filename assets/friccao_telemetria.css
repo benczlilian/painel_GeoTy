@@ -1,0 +1,29 @@
+/* Seção «Fricção × telemetria»: tons claros das séries para «sem episódio» e «só contexto»,
+   cinza para «telemetria não informa». A cor cheia continua sendo o dispositivo. */
+:root {
+  --desktop-claro: rgba(61, 83, 104, 0.38);
+  --smartphone-claro: rgba(189, 152, 37, 0.42);
+  --sem-info: rgba(170, 173, 173, 0.55);
+}
+.fill-desktop-claro { fill: var(--desktop-claro); }
+.fill-smartphone-claro { fill: var(--smartphone-claro); }
+.fill-sem-info { fill: var(--sem-info); }
+
+/* destaque da seção nova no índice e pontes a partir das seções relacionadas */
+.indice a.indice-destaque { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--marca-1); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.ponte { margin: -.25rem 0 .9rem; font-size: .88rem; color: var(--ink-2); border-left: 3px solid var(--marca-1); padding: .2rem 0 .2rem .6rem; max-width: 95ch; }
+.ponte a { color: var(--ink); font-weight: 600; text-decoration-color: var(--marca-1); text-underline-offset: 3px; }
+
+#friccao-telemetria { border-top: 3px solid var(--marca-1); padding-top: 1.25rem; margin-top: 2.5rem; }
+#friccao-telemetria .kpis { margin-bottom: 1rem; }
+#friccao-telemetria .sintese { margin-bottom: 1rem; }
+.ft-contagem { margin: .25rem 0; font-size: .82rem; color: var(--ink-2); }
+.ft-lista { max-height: 460px; overflow: auto; border: 1px solid var(--grid); border-radius: 8px; }
+.ft-lista table { margin-top: 0; }
+.ft-lista thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.ft-lista td:nth-child(6), .ft-lista td:nth-child(7) { min-width: 16rem; }
+.ft-lista td:first-child { white-space: nowrap; }
+@media (forced-colors: active) {
+  .fill-desktop-claro, .fill-smartphone-claro { fill: GrayText; }
+  .fill-sem-info { fill: Canvas; stroke: CanvasText; }
+}

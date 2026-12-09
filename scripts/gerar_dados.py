@@ -35,6 +35,7 @@ ap.add_argument("--caracterizacao")
 ap.add_argument("--posthog", help="exportação do PostHog, uma aba por sessão")
 ap.add_argument("--telemetria", help="pasta com acoes_normalizadas.csv e janelas_das_tarefas.csv")
 ap.add_argument("--saida", default="data/dados.js")
+ap.add_argument("--evidencias-autorizadas", help="CSV com ep_id e autorizado (sim/não): só falas autorizadas entram no painel")
 ap.add_argument("--com-diretrizes", action="store_true")
 ap.add_argument("--sem-caracterizacao", action="store_true")
 a = ap.parse_args()
@@ -273,6 +274,7 @@ for r in res.itertuples():
         "prec": r.precisao_tempo, "tc": val(r.tempo_conclusao_s), "te": val(r.tempo_ate_encerramento_s),
         "li": val(r.tempo_ajustado_lim_inf_s), "ls": val(r.tempo_ajustado_lim_sup_s),
         "g": {k: val(getattr(r, c)) for k, c in G.items()},
+        "st": r.status_tempo,
     })
 
 # ---- episódios (compatíveis e contados)
@@ -287,8 +289,139 @@ def impactos(v):
     return {k: x for k, x in (p.split(":", 1) for p in str(v).split("/") if ":" in p)}
 
 
-episodios = [{"s": r.sessao_id, "t": r.tarefa, "p": r.padrao, "imp": r.impacto, "fase": r.fase,
+def lista_efeitos(v):
+    return [x.strip() for x in str(v).split(";") if x.strip() and x.strip() != "nan"]
+
+
+episodios = [{"id": r.ep_id, "s": r.sessao_id, "t": r.tarefa, "p": r.padrao, "imp": r.impacto, "fase": r.fase,
+              "el": r.elemento if isinstance(r.elemento, str) else None, "dim": r.dimensao if isinstance(r.dimensao, str) else None,
+              "ef": lista_efeitos(r.efeito_compreensao),
               "ms": lista_modelos(r.modelos), "im": impactos(r.impactos_modelos)} for r in e.itertuples()]
+
+# ---- extras da atualização de dez/2026 (ver README: «Comparação por tarefa»)
+import re as _re
+
+extras = {}
+if a.telemetria:
+    T2 = Path(a.telemetria)
+    # ações por tarefa e por fonte (JS, PostHog ou as duas), a partir de eventos_por_tarefa.csv
+    CAT = {"zoom": ["zoom_mais", "zoom_menos"], "modo": ["ver_mapa", "ver_historia", "alternar_modo"],
+           "camadas": ["camada_ocultar", "camada_mostrar", "camada_botao", "camada_rotulo"], "imagens": ["imagem_clique"],
+           "pins": ["pin_selecao"], "mapa": ["mapa_clique"], "audio": ["audio_controle"]}
+    cat_de = {ac: k for k, v in CAT.items() for ac in v}
+    ev = pd.read_csv(T2 / "eventos_por_tarefa.csv")
+    ev = ev[ev.origem.isin(["JS", "PH", "JS+PH"])]
+    ev["cat"] = ev.acao.map(cat_de).fillna("outras")
+    fonte_idx = {"JS": 0, "PH": 1, "JS+PH": 2}
+    por_tarefa = {}
+    for (sid, tk, cat, org), n in ev.groupby(["sessao_id", "tarefa", "cat", "origem"]).size().items():
+        d = por_tarefa.setdefault((sid, tk), {})
+        d.setdefault(cat, [0, 0, 0])[fonte_idx[org]] += int(n)
+    for t in tarefas:
+        t["ev"] = por_tarefa.get((t["s"], t["t"]), {})
+    # sincronização dos relógios
+    sinc = pd.read_csv(T2 / "sincronizacao.csv").set_index("sessao_id")
+    off = pd.read_csv(T2 / "offset_posthog_js.csv")
+    off_st = off.groupby("sessao_id").status.agg(lambda s: "estimado" if (s == "estimado").any() else s.iloc[0]).to_dict()
+    # recargas: o registro JS reiniciou depois da recarga? (nova sessão de registro JS começando até 30 s depois)
+    acn = pd.read_csv(T2 / "acoes_normalizadas.csv")
+    acn["ts"] = pd.to_datetime(acn.ts)
+    js_ini = acn[acn.js_sessao.notna()].groupby(["sessao_id", "js_sessao"]).ts.min().reset_index()
+    # duração do bloco de tarefas (apresentação da T1 → encerramento da T6), pelas janelas das tarefas
+    jan2 = pd.read_csv(T2 / "janelas_das_tarefas.csv")
+
+    def hora(txt, primeiro):
+        if not isinstance(txt, str):
+            return None, 0
+        hs = _re.findall(r"(\d{1,2}:\d{2}:\d{2})", txt)
+        tol = _re.findall(r"±\s*(\d+)\s*s", txt)
+        if not hs:
+            return None, 0
+        return pd.to_timedelta(hs[0 if primeiro else -1]).total_seconds(), int(tol[0]) if tol else 0
+
+    for s in sessoes:
+        sid = s["id"]
+        j = jan2[jan2.sessao_id == sid].set_index("tarefa")
+        dur = None
+        if "T1" in j.index and "T6" in j.index and j.loc["T1", "base_temporal"] == j.loc["T6", "base_temporal"]:
+            (i, ti), (f, tf) = hora(j.loc["T1", "apresentacao"], True), hora(j.loc["T6", "encerramento"], False)
+            if i is not None and f is not None and f > i:
+                dur = {"s": int(round(f - i)), "tol": ti + tf, "base": j.loc["T1", "base_temporal"]}
+        s["dur"] = dur
+        if sid in sinc.index:
+            r0 = sinc.loc[sid]
+            s["sinc"] = {"metodo": "âncoras fala × ação" if str(r0.metodo).startswith("âncoras") else "início anotado no roteiro",
+                         "status": r0.status, "inc": val(r0.incerteza_sugerida_s)}
+        s["ph_off"] = off_st.get(sid)
+        if s.get("ph") and s["ph"].get("recargas_tarefa"):
+            # horários das recargas dentro das tarefas (mesma regra da contagem acima)
+            g = ph[(ph.sid == sid) & ph.do_participante & (ph.event == "$pageview")]
+            w = W[W.sid == sid]
+            info = {}
+            for t in g.ts:
+                cand = w[(w.ini <= t) & (w.fim >= t)]
+                if not len(cand):
+                    continue
+                c = cand.ini + (cand.fim - cand.ini) / 2
+                tk = cand.loc[(c - t).abs().idxmin(), "tarefa"]
+                js = js_ini[js_ini.sessao_id == sid]
+                offs = off[(off.sessao_id == sid) & (off.status == "estimado")].offset_ph_menos_js_s
+                t_js = t - pd.to_timedelta(float(offs.iloc[0]) if len(offs) else 0, unit="s")
+                novo = bool(((js.ts >= t_js - pd.Timedelta(seconds=5)) & (js.ts <= t_js + pd.Timedelta(seconds=30))).any())
+                if not s["js"]:
+                    estado = "sem telemetria JS na sessão"
+                elif novo:
+                    estado = "registro JS reiniciado"
+                else:
+                    estado = "sem novo registro JS logo após a recarga"
+                info.setdefault(tk, []).append(estado)
+            s["ph"]["recargas_efeito"] = info
+
+# ---- evidências qualitativas: um episódio por tarefa e dispositivo, sem fala literal (a não ser que autorizada)
+autorizadas = set()
+if a.evidencias_autorizadas and Path(a.evidencias_autorizadas).exists():
+    au = pd.read_csv(a.evidencias_autorizadas, encoding="utf-8-sig")
+    autorizadas = set(au[au.autorizado.astype(str).str.strip().str.lower().isin(["sim", "s", "true", "1"])].ep_id)
+CHAVE = {"T1": "P21", "T2": "P10", "T3": "P08", "T4": "P07", "T5": "P12", "T6": "P14"}
+ORD_IMP = {"grave": 0, "moderado": 1, "leve": 2, "indeterminado": 3}
+
+
+def sem_fala(txt):
+    """Tira trechos entre aspas (falas) da descrição codificada."""
+    if not isinstance(txt, str):
+        return None
+    t = _re.sub(r"[«“\"'‘][^«»“”\"'‘’]{3,}[»”\"'’]", "(fala omitida)", txt)
+    t = t.replace("((fala omitida))", "(fala omitida)")
+    return _re.sub(r"\s+", " ", t).strip()
+
+
+eleg = set(inv[inv.status_amostra == "elegível"].sessao_id)
+ee = e[e.sessao_id.isin(eleg)].copy()
+ee["ord_imp"] = ee.impacto.map(ORD_IMP).fillna(9)
+ee["tem_tel"] = ee.telemetria_sustenta.astype(str).str.contains(r"ação\(ões\)|acionamento")
+evidencias = []
+for tk, pd_ in CHAVE.items():
+    for disp in ["desktop", "smartphone"]:
+        c = ee[(ee.tarefa == tk) & (ee.padrao == pd_) & (ee.dispositivo == disp)]
+        if not len(c):
+            continue
+        c = c.sort_values(["n_modelos", "tem_tel", "ord_imp", "ep_id"], ascending=[False, False, True, True])
+        r = c.iloc[0]
+        evidencias.append({"id": r.ep_id, "s": r.sessao_id, "t": tk, "p": r.padrao, "imp": r.impacto, "ms": lista_modelos(r.modelos),
+                           "obst": sem_fala(r.obstaculo), "efeito": sem_fala(r.efeito),
+                           "tel": r.telemetria_sustenta if isinstance(r.telemetria_sustenta, str) else None,
+                           "linhas": f"{int(r.linha_inicio)}–{int(r.linha_fim)}" if pd.notna(r.linha_inicio) and pd.notna(r.linha_fim) else None,
+                           "cit": r.citacao if r.ep_id in autorizadas else None, "tipo": "tarefa"})
+# exemplos para a seção das LLMs: um episódio dos 4 modelos e um de um só modelo (T3, elegíveis)
+for n_m, rot in [(4, "4 modelos"), (1, "1 modelo")]:
+    c = ee[(ee.n_modelos == n_m) & ee.tarefa.isin(list(CHAVE))].sort_values(["tem_tel", "ord_imp", "ep_id"], ascending=[False, True, True])
+    if len(c):
+        r = c.iloc[0]
+        evidencias.append({"id": r.ep_id, "s": r.sessao_id, "t": r.tarefa, "p": r.padrao, "imp": r.impacto, "ms": lista_modelos(r.modelos),
+                           "obst": sem_fala(r.obstaculo), "efeito": sem_fala(r.efeito),
+                           "tel": r.telemetria_sustenta if isinstance(r.telemetria_sustenta, str) else None,
+                           "linhas": f"{int(r.linha_inicio)}–{int(r.linha_fim)}" if pd.notna(r.linha_inicio) and pd.notna(r.linha_fim) else None,
+                           "cit": r.citacao if r.ep_id in autorizadas else None, "tipo": f"llm {rot}"})
 
 # ---- uso das LLMs (sem textos: só códigos, contagens e categorias)
 ras = pd.read_excel(a.friccoes, sheet_name="Rastreabilidade")
@@ -329,6 +462,7 @@ llm = {
                     "imp": r.impacto if isinstance(r.impacto, str) else None,
                     "cod": r.codigo if isinstance(r.codigo, str) else None,
                     "conta": r.ep_consolidado in contados} for r in ras.itertuples()],
+    "versoes_registradas": sorted({str(v) for v in pd.read_excel(a.friccoes, sheet_name="Arquivos processados").versao_modelo.dropna()}),
     "piloto": [{"s": r.sessao_id, "sinal": r.sinalizacao,
                 "ms": ms_por_ep.get(r.episodio_consolidado, []) if isinstance(r.episodio_consolidado, str) else []}
                for r in pil.itertuples()],
@@ -344,11 +478,12 @@ dados = {
                         "dados_quantitativos/nasa_sessao.csv", "dados_quantitativos/cobertura.csv",
                         "Consolidado_friccoes.xlsx (Episódios consolidados, Diretrizes)",
                         "Satisfacao_Story_Map.xlsx (Sessões e cobertura, Evidências)"]
+             + (["telemetria/ (eventos_por_tarefa, sincronizacao, offset_posthog_js, janelas_das_tarefas)"] if a.telemetria else [])
              + (["caracterizacao.xlsx (categorias agrupadas)"] if perfis else [])
              + (["sessoes_posthog.xlsx (exportação do PostHog)"] if ph_info else []),
              "posthog": ph_resumo},
     "temas": TEMAS, "padroes": padroes, "sessoes": sessoes, "tarefas": tarefas,
-    "episodios": episodios, "diretrizes": diretrizes, "llm": llm,
+    "episodios": episodios, "diretrizes": diretrizes, "llm": llm, "evidencias": evidencias,
 }
 out = Path(a.saida)
 out.parent.mkdir(parents=True, exist_ok=True)

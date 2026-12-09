@@ -1,9 +1,10 @@
-# Painel de usabilidade · Curitiba: Mapas e Memórias
+# Painel de usabilidade · GeoTy
 
-Painel estático (HTML, CSS e JavaScript puro, sem dependências nem etapa de build) com as métricas de usabilidade do Story Map «Curitiba: Mapas e Memórias», comparando desktop e smartphone. É parte da pesquisa *Avaliação da Experiência do Usuário de Story Maps em Múltiplas Plataformas* (PPGCG/UFPR).
+Painel estático (HTML, CSS e JavaScript puro, sem dependências nem etapa de build) com as métricas de usabilidade do Story Map «GeoTy», comparando desktop e smartphone. É parte da pesquisa *Avaliação da Experiência do Usuário de Story Maps em Múltiplas Plataformas* (PPGCG/UFPR).
 
 **Seções do painel**
 - Visão geral (indicadores-chave por dispositivo).
+- Comparação por tarefa: escolha T1–T6 e veja, lado a lado por dispositivo, eficácia, interação esperada, tempo, telemetria (por fonte), fricção (com cruzamento por pessoa entre fricção-chave e conclusão) e um episódio anonimizado; abaixo, as seis tarefas em uma tabela.
 - Eficácia: conclusão, interação esperada e conclusão conforme o uso do controle.
 - Eficiência: tempo de conclusão, com as bases separadas.
 - Interações registradas na telemetria, mais a cobertura do PostHog e os recarregamentos da página.
@@ -49,6 +50,16 @@ Basta abrir `index.html` no navegador. Os dados são carregados como script, ent
 python -m http.server 8000   # depois abra http://localhost:8000
 ```
 
+## Atualização de dez/2026
+
+- Nova seção **Comparação por tarefa** (parâmetro `?tarefa=T3` na URL). Os cálculos ficam em `C` (app.js) e são os mesmos das seções detalhadas.
+- Tempo de conclusão: só tarefas **concluídas** com tempo de conclusão em precisão segundos ou aproximada. Cada registro entra em uma categoria (`estadoTempo`): válido, baixa precisão, concluída com tempo só até encerramento indeterminado, até resposta não alcançada, até desistência/pulo/encerramento, só limites, impedida, indisponível.
+- Telemetria com a fonte de cada ação (JS, PostHog, ambos), cobertura separada de zero, limitação do áudio na T6, explicação do alinhamento dos relógios e efeito das recargas no registro JS.
+- Fricções: ordenação (diferença em pp, frequência, graves), destaque por regra declarada, diferença com impacto ao lado e consulta por categorias documentadas.
+- Satisfação ordenável e casos de avaliação positiva com dificuldade observada; NASA-TLX com extremos e direção do instrumento original e cruzamentos por sessão; avisos de grupos pequenos no perfil; perguntas de cada indicador das LLMs.
+- Falas literais só entram com `--evidencias-autorizadas evidencias_autorizadas.csv` (coluna `autorizado` = sim).
+- Testes estatísticos ficam fora do painel (pasta de revisão).
+
 ## Atualizar os dados
 
 O script precisa de Python 3 com `pandas` e `openpyxl`.
@@ -58,6 +69,7 @@ python scripts/gerar_dados.py \
   --quant caminho/dados_quantitativos \
   --friccoes caminho/Consolidado_friccoes.xlsx \
   --satisfacao caminho/Satisfacao_Story_Map.xlsx \
+  --evidencias-autorizadas caminho/evidencias_autorizadas.csv \
   --caracterizacao caminho/caracterizacao.xlsx \
   --posthog caminho/sessoes_posthog.xlsx \
   --telemetria caminho/telemetria \
