@@ -8,6 +8,7 @@
   <meta name="description" content="Métricas de usabilidade do Story Map «Curitiba: Mapas e Memórias»: eficácia, eficiência, fricções, satisfação e carga de trabalho, desktop × smartphone.">
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/friccao_telemetria.css">
+  <link rel="stylesheet" href="assets/llm_extras.css">
   <style>
     /* Botões do topo: Story Map avaliado e tutorial (abrem fora do painel) */
     .storymaps { display: flex; flex-direction: column; gap: .5rem; flex: none; width: min(100%, 300px); margin: 0; }
@@ -168,7 +169,7 @@
     <section id="llms" aria-labelledby="h-llms">
       <h2 id="h-llms">Uso das LLMs na detecção de fricções</h2>
       <p class="intro" id="llm-intro"></p>
-      <div class="cartao largo sintese" id="c-llm-sintese"></div>
+      <figure class="cartao largo sintese" id="c-llm-sintese"></figure>
       <div class="grade">
         <figure class="cartao" id="c-llm-volume"></figure>
         <figure class="cartao" id="c-llm-recall"></figure>
@@ -181,6 +182,7 @@
         <figure class="cartao" id="c-llm-impacto"></figure>
         <figure class="cartao" id="c-llm-piloto"></figure>
       </div>
+      <figure class="cartao largo" id="c-llm-confusao"></figure>
       <div class="grade">
         <figure class="cartao" id="c-llm-concordancia"></figure>
         <figure class="cartao" id="c-llm-consenso"></figure>
@@ -224,5 +226,6 @@
   <script src="assets/charts.js"></script>
   <script src="assets/app.js"></script>
   <script src="assets/friccao_telemetria.js"></script>
+  <script src="assets/llm_extras.js"></script>
 </body>
 </html>

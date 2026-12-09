@@ -1066,7 +1066,7 @@
 
   /* ---------- rodapé e aviso (não dependem do filtro) ---------- */
   function cabecalhoRodape() {
-    document.getElementById("rodape").textContent = `Dados gerados em ${D.meta.gerado_em} a partir de: ${D.meta.fontes.join("; ")}.`;
+    document.getElementById("rodape").textContent = `Dados gerados em ${D.meta.gerado_em}. Pesquisa de mestrado de Lilian Bencz - Programa de Pós-Graduação em Ciências Geodésicas (UFPR).`;
     document.getElementById("aviso-provisorio").hidden = !D.meta.provisorio;
   }
 
