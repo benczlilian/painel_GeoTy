@@ -22,8 +22,10 @@
     const a = document.querySelector('input[name="amostra"]:checked');
     const disp = d ? d.value : "ambos", amostra = a ? a.value : "elegível";
     const ids = new Set(D.sessoes.filter((x) => (amostra === "todas" || x.amostra === "elegível") && (disp === "ambos" || x.disp === disp)).map((x) => x.id));
-    return D.episodios.filter((e) => ids.has(e.s));
+    return D.episodios.filter((e) => ids.has(e.s) && (baseSel !== "validados" || e.val));
   }
+  const VA = window.VALIDACAO_APLICADA || { total: 0, aplicados: 0, falhas: [] };
+  const dataBR = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
 
   // matriz: linhas = impacto final; colunas = impacto do modelo ou «não encontrou»
   function matriz(E, modelos) {
@@ -57,6 +59,7 @@
   const kTxt = (k) => (k === null ? "—" : k.toFixed(2).replace(".", ","));
 
   let modeloSel = MOD.length ? MOD[0].chave : "todos";
+  let baseSel = "todos";
   function render() {
     const fig = document.getElementById("c-llm-confusao");
     if (!fig) return;
@@ -73,11 +76,20 @@
     h("option", { value: "todos" }, sel, "Os quatro somados");
     sel.value = modeloSel;
     sel.addEventListener("change", () => { modeloSel = sel.value; render(); });
+    if (VA.aplicados) {
+      const lab2 = h("label", {}, ctr, "Episódios ");
+      const sel2 = h("select", {}, lab2);
+      h("option", { value: "todos" }, sel2, "Todos (referência: consolidado com a validação humana)");
+      h("option", { value: "validados" }, sel2, `Só os ${VA.aplicados} validados por revisão humana`);
+      sel2.value = baseSel;
+      sel2.addEventListener("change", () => { baseSel = sel2.value; render(); });
+    }
+    if (VA.falhas.length) h("p", { class: "ct-alerta" }, fig, `Atenção: ${VA.falhas.length} dos ${VA.total} episódios validados não foram encontrados nos dados do painel (${VA.falhas.join(", ")}); eles seguem com o impacto anterior.`);
 
     const modelos = modeloSel === "todos" ? MOD.map((m) => m.chave) : [modeloSel];
     const M = matriz(E, modelos);
     const nLin = (r) => COLS.reduce((a, c) => a + M[r][c.chave], 0);
-    const linhas = IMP.map((r) => ({ chave: r.chave, rotulo: `${r.rotulo} · ${nLin(r.chave) / modelos.length}` }));
+    const linhas = IMP.filter((r) => nLin(r.chave) > 0).map((r) => ({ chave: r.chave, rotulo: `${r.rotulo} · ${nLin(r.chave) / modelos.length}` }));
     const corpo = h("div", { class: "grafico" }, fig);
     const nomeSel = modeloSel === "todos" ? "os quatro modelos" : MOD.find((m) => m.chave === modeloSel).rotulo;
     const ROTW = 150;
@@ -93,8 +105,9 @@
     });
     // contorno na diagonal (mesma geometria do mapa de calor)
     const W = svg.viewBox.baseVal.width, esq = Math.min(ROTW, W * 0.42), cw = (W - esq) / COLS.length;
-    IMP.forEach((r, i) => {
-      s("rect", { x: esq + cw * i + 1, y: 22 + i * 34 + 1, width: cw - 2, height: 32, rx: 4, fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, "pointer-events": "none" }, svg);
+    linhas.forEach((r, i) => {
+      const j = COLS.findIndex((c) => c.chave === r.chave);
+      s("rect", { x: esq + cw * j + 1, y: 22 + i * 34 + 1, width: cw - 2, height: 32, rx: 4, fill: "none", stroke: "var(--ink)", "stroke-width": 1.5, "pointer-events": "none" }, svg);
     });
 
     // indicadores por modelo (visíveis), no mesmo recorte
@@ -110,7 +123,7 @@
       [m.rotulo, `${pct(mm.n, mm.total)} · ${mm.n}/${mm.total}`, `${pct(mm.diag, mm.n)} · ${mm.diag}/${mm.n}`, kTxt(mm.kappa), `${pct(mm.mais, mm.comp)} · ${mm.mais}`, `${pct(mm.menos, mm.comp)} · ${mm.menos}`]
         .forEach((c, i) => h("td", { class: i ? "num" : "" }, r, c));
     }
-    G.nota(fig, "Referência: o impacto final segue a regra documentada no consolidado (consenso, maioria ou revisão), que parte dos votos dos próprios modelos; por isso a concordância tende a ser otimista e não equivale a acurácia contra um gabarito independente. Não existe verdadeiro negativo: a matriz parte dos episódios consolidados; candidatos que não se sustentaram estão em «Candidatos que viraram ocorrência».");
+    G.nota(fig, `Referência: o impacto final do consolidado. ${VA.aplicados ? `Em ${VA.aplicados} episódios (todos os graves, as divergências entre modelos que envolviam grave e 1 citação não localizada) ele foi validado por revisão humana em ${dataBR(VA.data)}; nos demais segue a regra documentada (consenso, maioria ou revisão), que parte dos votos dos próprios modelos, e por isso a concordância tende a ser otimista. ` : "Ele segue a regra documentada (consenso, maioria ou revisão), que parte dos votos dos próprios modelos; por isso a concordância tende a ser otimista e não equivale a acurácia contra um gabarito independente. "}«Só os validados» mostra a matriz contra a referência humana, mas é um grupo escolhido por ser grave ou duvidoso, não uma amostra do todo. Não existe verdadeiro negativo: a matriz parte dos episódios consolidados; candidatos que não se sustentaram estão em «Candidatos que viraram ocorrência».`);
     G.nota(fig, "Kappa de Cohen: só nos episódios que o modelo encontrou, com as quatro classes (1 = concordância perfeita; 0 = o que se esperaria por acaso). «Mais grave» e «menos grave» comparam grave, moderado e leve; episódios com impacto indeterminado de um dos lados ficam fora dessas duas colunas.");
   }
 
