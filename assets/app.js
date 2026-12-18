@@ -36,16 +36,19 @@
     { chave: "pins", rotulo: "Pins" }, { chave: "mapa", rotulo: "Toques/cliques no mapa" },
     { chave: "audio", rotulo: "Áudio" }, { chave: "fora", rotulo: "Fora do capítulo" },
   ];
-  // Extremos e direção conforme o instrumento original (NASA TLX, Hart & Staveland, 1988; versão papel e lápis da NASA Ames).
+  // Perguntas e extremos do formulário aplicado (adaptação do NASA TLX, Hart & Staveland, 1988): escala de 1 a 20,
+  // com 1 = «muito baixo» e 20 = «muito alto» em todas as perguntas. Em Desempenho a pergunta é sobre sucesso,
+  // então a direção é inversa à do original (Perfeito–Fracasso).
   const NASA = [
-    { chave: "mental", rotulo: "Mental", pergunta: "Quanta atividade mental e perceptiva foi exigida?", extremos: "Muito baixa – Muito alta", direcao: "maior = mais demanda" },
-    { chave: "fisica", rotulo: "Física", pergunta: "Quanta atividade física foi exigida?", extremos: "Muito baixa – Muito alta", direcao: "maior = mais demanda" },
-    { chave: "temporal", rotulo: "Temporal", pergunta: "Quanta pressão de tempo você sentiu?", extremos: "Muito baixa – Muito alta", direcao: "maior = mais pressão de tempo percebida" },
-    { chave: "esforco", rotulo: "Esforço", pergunta: "Quanto você precisou se esforçar para atingir seu nível de desempenho?", extremos: "Muito baixo – Muito alto", direcao: "maior = mais esforço" },
-    { chave: "frustracao", rotulo: "Frustração", pergunta: "Quão inseguro, desanimado, irritado ou estressado você se sentiu?", extremos: "Muito baixa – Muito alta", direcao: "maior = mais frustração" },
-    { chave: "desempenho", rotulo: "Desempenho (direção a confirmar)", destaque: true, pergunta: "Quão bem-sucedido você foi em fazer o que foi pedido?", extremos: "Perfeito – Fracasso (original)", direcao: "no original, maior = pior desempenho percebido; a direção do formulário usado não está documentada" },
+    { chave: "mental", rotulo: "Mental", pergunta: "Quão mentalmente exigente foi a tarefa?", extremos: "1 muito baixo – 20 muito alto", direcao: "maior = mais demanda" },
+    { chave: "fisica", rotulo: "Física", pergunta: "Quão fisicamente exigente foi a tarefa?", extremos: "1 muito baixo – 20 muito alto", direcao: "maior = mais demanda" },
+    { chave: "temporal", rotulo: "Temporal", pergunta: "Quão apressado ou corrido foi o ritmo da tarefa?", extremos: "1 muito baixo – 20 muito alto", direcao: "maior = mais pressão de tempo percebida" },
+    { chave: "esforco", rotulo: "Esforço", pergunta: "O quanto você teve que trabalhar (mental e fisicamente) para atingir seu nível de desempenho?", extremos: "1 muito baixo – 20 muito alto", direcao: "maior = mais esforço" },
+    { chave: "frustracao", rotulo: "Frustração", pergunta: "Quão inseguro, desanimado, irritado, estressado e incomodado você se sentiu?", extremos: "1 muito baixo – 20 muito alto", direcao: "maior = mais frustração" },
+    { chave: "desempenho", rotulo: "Desempenho (sucesso percebido)", destaque: true, pergunta: "Quão bem-sucedido você foi em realizar o que lhe foi pedido?", extremos: "1 muito baixo – 20 muito alto", direcao: "maior = mais sucesso percebido (inverso do original, em que maior = fracasso)" },
   ];
-  const PRECISAO_PONTUAL = new Set(["segundos", "aproximada"]);
+  // Regra de 18/12/2026: tempo medido (telemetria/transcrição, inclusive baixa precisão e até o encerramento) ou, sem medição, estimado no roteiro
+  const PRECISAO_PONTUAL = new Set(["segundos", "aproximada", "baixa", "até encerramento", "roteiro", "roteiro (ajustado)"]);
   function trocaURL(...args) { try { history.replaceState(...args); } catch (e) { /* visualizador em moldura: segue sem atualizar a URL */ } }
   const minusc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
   const pct = (n, N) => (N ? pf.format(n / N) : "—");
@@ -64,7 +67,7 @@
   /* ---------- cálculos compartilhados (a comparação por tarefa e as seções detalhadas usam os mesmos) ---------- */
   // classificação do tempo de cada registro sessão × tarefa (categorias da fonte: status_tempo e precisao_tempo)
   const ESTADOS_TEMPO = [
-    { chave: "valido", rotulo: "Tempo de conclusão válido", nota: "concluída, tempo de conclusão com precisão segundos ou aproximada" },
+    { chave: "valido", rotulo: "Tempo de conclusão válido", nota: "concluída, com tempo medido ou, sem medição, estimado no roteiro" },
     { chave: "baixa", rotulo: "Conclusão com tempo de baixa precisão" },
     { chave: "nao_alc", rotulo: "Tempo até resposta final não alcançada" },
     { chave: "encerr_c", rotulo: "Concluída, tempo só até encerramento indeterminado" },
@@ -352,23 +355,37 @@
         [`${X.conc.n}/${X.conc.N}`, `${X.tempo.n}/${X.tempo.concl}`, segs(X.tempo.med), `${X.inter.n}/${X.inter.N}`, `${X.comPadrao.size}/${X.S.length}`, X.fr.imp.grave].forEach((v) => h("td", { class: "num" }, r, v));
       }
     }
-    G.nota(fig, "Tempo válido: tarefa concluída com tempo de conclusão em precisão segundos ou aproximada. Fricção-chave: sessões com ≥1 episódio do padrão ligado à tarefa (T1 P21, T2 P10, T3 P08, T4 P07, T5 P12, T6 P14), em qualquer momento da sessão.");
+    G.nota(fig, "Tempo válido: tarefa concluída com tempo medido ou, sem medição, estimado no roteiro (regra de 18/12/2026). Fricção-chave: sessões com ≥1 episódio do padrão ligado à tarefa (T1 P21, T2 P10, T3 P08, T4 P07, T5 P12, T6 P14), em qualquer momento da sessão.");
   }
 
   /* ---------- Eficácia ---------- */
   function eficacia(R) {
     const fig = document.getElementById("c-conclusao");
-    const corpo = G.cartao(fig, { titulo: "Tarefas concluídas", sub: "Proporção de sessões que concluíram cada tarefa (resultado «completo»).", series: R.series });
-    G.barrasH(corpo, {
-      linhas: TAREFAS, series: R.series, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], formato: (v) => pf.format(v), espacoValor: 92,
-      aria: "Barras de conclusão por tarefa e dispositivo",
-      valor: (l, se) => {
-        const t = R.porDisp(R.tarefas, se.chave).filter((x) => x.t === l.chave);
-        if (!t.length) return null;
-        const n = t.filter((x) => x.res === "completo").length;
-        return { v: n / t.length, texto: frac(n, t.length), tip: { titulo: l.rotuloLongo, linhas: [{ classe: se.classe, valor: pct(n, t.length), rotulo: `${se.rotulo} · ${n}/${t.length}` }], extra: `Não alcançadas: ${t.filter((x) => x.res === "não alcançado").length} · indeterminadas: ${t.filter((x) => x.res === "indeterminado").length}` } };
-      },
-    });
+    const corpo = G.cartao(fig, { titulo: "Resultado de cada tarefa", sub: "Todas as tarefas do recorte, por dispositivo: cor cheia = concluída; cinza = não alcançada; cinza claro = pulada; tracejado = indeterminada ou impedida (falha técnica). O rótulo traz quantas pessoas concluíram." });
+    const SEG_RES = [
+      { chave: "conc", rotulo: "Concluída", estilo: "cheio" },
+      { chave: "nao", rotulo: "Não alcançada", estilo: "cinza" },
+      { chave: "pul", rotulo: "Pulada", estilo: "cinza-claro" },
+      { chave: "ind", rotulo: "Indeterminada ou impedida", estilo: "vazio" },
+    ];
+    const GX = window.GrafExtra;
+    if (GX) {
+      fig.insertBefore(GX.legenda(fig, R.series, SEG_RES), corpo);
+      GX.empilhado100(corpo, {
+        linhas: TAREFAS, series: R.series, segmentos: SEG_RES, espacoValor: 112,
+        aria: "Barras empilhadas do resultado de cada tarefa, por dispositivo",
+        contar: (l, se) => {
+          const t = R.porDisp(R.tarefas, se.chave).filter((x) => x.t === l.chave);
+          if (!t.length) return null;
+          const c = (f) => t.filter(f).length;
+          const pul = c((x) => x.estrato === "não alcançado (pulada)");
+          const por = { conc: c((x) => x.res === "completo"), nao: c((x) => x.res === "não alcançado") - pul, pul, ind: c((x) => x.res === "indeterminado") };
+          return { N: t.length, por, texto: `concluiu ${por.conc}/${t.length}`,
+            tip: { titulo: l.rotuloLongo, linhas: [{ classe: se.classe, valor: frac(por.conc, t.length), rotulo: `${se.rotulo} · concluíram` }, { valor: String(por.nao), rotulo: "não alcançadas" }, { valor: String(por.pul), rotulo: "puladas" }, { valor: String(por.ind), rotulo: "indeterminadas ou impedidas" }],
+              extra: `Concluídas com ajuda: ${c((x) => x.res === "completo" && x.ajuda === "com ajuda")}` } };
+        },
+      });
+    }
     const linhas = [];
     for (const tk of TAREFAS) for (const se of R.series) {
       const t = R.porDisp(R.tarefas, se.chave).filter((x) => x.t === tk.chave);
@@ -380,25 +397,35 @@
     G.nota(fig, "Denominador: todas as tarefas do recorte. «Puladas» e «impedidas» estão contidas nas não alcançadas e indeterminadas, conforme o estrato de origem.");
 
     const fig2 = document.getElementById("c-interacao");
-    const corpo2 = G.cartao(fig2, { titulo: "Interação esperada observada", sub: "Uso do controle previsto em cada tarefa (zoom, imagem, Ver mapa, camadas, áudio). Na pesquisa, é o que mais se espera da tarefa.", series: R.series });
-    G.barrasH(corpo2, {
-      linhas: TAREFAS, series: R.series, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], formato: (v) => pf.format(v), espacoValor: 92,
-      aria: "Barras de interação esperada por tarefa e dispositivo",
-      valor: (l, se) => {
-        const t = R.porDisp(R.tarefas, se.chave).filter((x) => x.t === l.chave);
-        const ob = t.filter((x) => x.inter === "sim" || x.inter === "não");
-        if (!ob.length) return null;
-        const n = ob.filter((x) => x.inter === "sim").length;
-        return { v: n / ob.length, texto: frac(n, ob.length), tip: { titulo: l.rotuloLongo, linhas: [{ classe: se.classe, valor: pct(n, ob.length), rotulo: `${se.rotulo} · ${n}/${ob.length}` }], extra: `Não observável: ${t.length - ob.length}` } };
-      },
-    });
+    const corpo2 = G.cartao(fig2, { titulo: "Interação esperada", sub: "Uso do controle previsto em cada tarefa (zoom, imagem, Ver mapa, camadas, áudio), em todas as tarefas do recorte: cor cheia = usou; cinza = não usou; tracejado = não dava para observar no vídeo ou no roteiro. O rótulo traz o uso entre as tarefas observáveis e quantas não eram observáveis." });
+    const SEG_INT = [
+      { chave: "sim", rotulo: "Usou", estilo: "cheio" },
+      { chave: "nao", rotulo: "Não usou", estilo: "cinza" },
+      { chave: "nobs", rotulo: "Não observável", estilo: "vazio" },
+    ];
+    if (GX) {
+      fig2.insertBefore(GX.legenda(fig2, R.series, SEG_INT), corpo2);
+      GX.empilhado100(corpo2, {
+        linhas: TAREFAS, series: R.series, segmentos: SEG_INT, espacoValor: 150,
+        aria: "Barras empilhadas da interação esperada por tarefa e dispositivo",
+        contar: (l, se) => {
+          const t = R.porDisp(R.tarefas, se.chave).filter((x) => x.t === l.chave);
+          if (!t.length) return null;
+          const sim = t.filter((x) => x.inter === "sim").length, nao = t.filter((x) => x.inter === "não").length;
+          const por = { sim, nao, nobs: t.length - sim - nao }, ob = sim + nao;
+          return { N: t.length, por, texto: ob ? `usou ${sim}/${ob}${por.nobs ? ` · ${por.nobs} n/obs.` : ""}` : "não observável",
+            tip: { titulo: l.rotuloLongo, linhas: [{ classe: se.classe, valor: ob ? frac(sim, ob) : "—", rotulo: `${se.rotulo} · usou, entre as observáveis` }, { valor: String(nao), rotulo: "não usou" }, { valor: String(por.nobs), rotulo: "não observável" }],
+              extra: `${t.length} tarefas no total` } };
+        },
+      });
+    }
     const l2 = [];
     for (const tk of TAREFAS) for (const se of R.series) {
       const t = R.porDisp(R.tarefas, se.chave).filter((x) => x.t === tk.chave);
       l2.push([tk.rotulo, se.rotulo, t.filter((x) => x.inter === "sim").length, t.filter((x) => x.inter === "não").length, t.filter((x) => x.inter === "não observável").length]);
     }
     G.tabela(fig2, ["Tarefa", "Dispositivo", "Sim", "Não", "Não observável"], l2, { num: [2, 3, 4] });
-    G.nota(fig2, "Denominador: tarefas em que a interação era observável (sim + não).");
+    G.nota(fig2, "As barras somam todas as tarefas do recorte. O percentual do rótulo e do «?» usa só as tarefas em que a interação era observável (usou + não usou), como o indicador da visão geral. Em 11 tarefas elegíveis a telemetria não registrou o controle esperado, ou faltou a janela da tarefa: nelas a interação foi decidida pelo roteiro (concluída = usou o controle; não concluída = não usou), em 16/12/2026.");
 
     /*const fig3 = document.getElementById("c-condicional");
     fig3.replaceChildren();
@@ -432,7 +459,7 @@
   /* ---------- Eficiência ---------- */
   function eficiencia(R) {
     const fig = document.getElementById("c-tempos");
-    const corpo = G.cartao(fig, { titulo: "Tempo de conclusão por tarefa", sub: "Cada ponto é uma tarefa concluída com tempo de conclusão válido (precisão em segundos ou aproximada), em segundos. Toque ou passe o ponteiro num ponto para ver a sessão.", series: R.series, marca: "ponto", extraLegenda: [["mediana", "mediana do grupo"]] });
+    const corpo = G.cartao(fig, { titulo: "Tempo de conclusão por tarefa", sub: "Cada ponto é uma tarefa concluída, com o tempo medido na telemetria e na transcrição ou, sem medição, estimado no roteiro, em segundos. Toque ou passe o ponteiro num ponto para ver a sessão.", series: R.series, marca: "ponto", extraLegenda: [["mediana", "mediana do grupo"]] });
     const pontos = (tk, se) => R.porDisp(R.tarefas, se.chave).filter((x) => x.t === tk.chave && tempoValido(x))
       .map((x) => ({ v: x.tc, rotulo: x.s, extra: `precisão: ${x.prec}` }));
     const todos = R.tarefas.filter(tempoValido).map((x) => x.tc);
@@ -463,8 +490,9 @@
       linhas.push([tk.rotulo, se.rotulo, X.N, X.concl, X.cat.valido, segs(X.med), X.n > 1 ? `${segs(X.q1)}–${segs(X.q3)}` : "—", X.cat.baixa, X.cat.encerr_c, X.cat.nao_alc, X.cat.encerr, segs(mediana(te)), X.cat.limites,
         lim.length ? `${segs(mediana(lim.map((x) => x.li)))}–${segs(mediana(lim.map((x) => x.ls)))}` : "—", X.cat.impedida + X.cat.indisp]);
     }
-    G.tabela(fig, ["Tarefa", "Dispositivo", "Participantes", "Concluídas", "Tempo de conclusão válido", "Mediana", "Q1–Q3", "Conclusão c/ precisão baixa", "Concluída, tempo só até encerramento indeterminado", "Até resposta não alcançada", "Até desistência, pulo ou encerramento (não concluída)", "Mediana até encerramento (não concluídas)", "Só limites", "Limites medianos", "Tempo indisponível ou impedida"], linhas,
+    G.tabela(fig, ["Tarefa", "Dispositivo", "Participantes", "Concluídas", "Tempo de conclusão válido", "Mediana", "Q1–Q3", "Conclusão c/ precisão baixa", "Concluída, tempo só até encerramento indeterminado", "Até resposta não alcançada", "Até desistência, pulo ou encerramento (não concluída)", "Mediana até encerramento (não concluídas)", "Só limites", "Limites medianos", "Sem tempo (desistência ou impedida)"], linhas,
       { num: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], resumo: "Ver tabela: categorias de tempo por tarefa" });
+    G.nota(fig, "Regra dos tempos (18/12/2026), nesta ordem: (1) tempo medido na telemetria e na transcrição, em segundos ou aproximado, inclusive o de baixa precisão e, nas tarefas concluídas, o tempo até o encerramento do registro; (2) sem medição, o tempo estimado no roteiro, em minutos (0 min = 30 s), ajustado ao intervalo medido quando o contradiz; (3) sem tempo no roteiro, a tarefa conta como desistência, sem tempo. Os tempos do roteiro têm precisão de minuto: valores redondos, como 60 s ou 120 s, vêm deles.");
     G.nota(fig, "Cada tarefa entra em uma só categoria, na ordem da tabela; as categorias somam o número de participantes. Tempo até desistência ou encerramento, até resposta não alcançada e limites temporais não são tempo de conclusão e ficam fora das medianas. Até 23/11 o gráfico incluía também respostas não alcançadas com tempo registrado (3 no desktop e 8 no smartphone); elas agora aparecem na coluna própria. «Concluída, tempo só até encerramento indeterminado»: a tarefa foi concluída, mas a fonte registra o tempo até um encerramento de tipo indeterminado (status_tempo), e não o tempo de conclusão; fica fora da mediana até sua decisão.");
 
     // tempo na tarefa × duração da sessão; exploração fora do capítulo
@@ -766,7 +794,7 @@
     cartaoModelos("c-llm-impacto", "Impacto igual ao consolidado", "Pergunta: o modelo atribui o mesmo impacto que a regra final? Proporção dos episódios encontrados por ele.", M.impacto, null,
       "O impacto final segue a regra documentada no consolidado (evidência de consequência, retrabalho, ajuda), não o voto da maioria.");
     cartaoModelos("c-llm-piloto", "Comparação com o piloto manual de sete sessões", "Pergunta: os itens que a codificação manual registrou também aparecem nos episódios do modelo? Unidade: item do piloto.", M.piloto, null,
-      "Piloto: 37 itens codificados à mão em 7 sessões (bdz, bkq, bny, cxj, hng, jmz, vae; jmz e vae estão entre as excluídas, por isso só entram no recorte «Todas»). A independência do piloto em relação ao consolidado ainda está pendente de confirmação; não é gabarito. A matriz de acertos, omissões e itens fora do piloto está no arquivo de revisão.");
+      "Piloto: 37 itens codificados à mão em 7 sessões (bdz, bkq, bny, cxj, hng, jmz, vae; jmz e vae estão entre as excluídas, por isso só entram no recorte «Todas»). O piloto foi codificado manualmente por duas pessoas e é a referência de validação humana da detecção. A matriz de acertos, omissões e itens fora do piloto está no arquivo de revisão.");
 
     // exemplos verificáveis
     {
@@ -852,7 +880,7 @@
     {
       const box = document.getElementById("c-llm-sintese");
       box.replaceChildren();
-      h("h3", {}, box, "Semelhanças e diferenças entre os quatro modelos");
+      h("h3", {}, h("figcaption", {}, box), "Semelhanças e diferenças entre os quatro modelos");
       const pctM = (f, m) => { const r = f(m, null); return r && r.N ? r.n / r.N : null; };
       const ord = (f) => MOD.map((m) => ({ m, v: pctM(f, m.chave) })).filter((x) => x.v !== null).sort((a, b) => b.v - a.v);
       const vol = MOD.map((m) => ({ m, v: (M.volume(m.chave, null) || { v: 0 }).v })).sort((a, b) => b.v - a.v);
@@ -889,12 +917,13 @@
         `Pedidos de revisão (alertas de reprocessamento): ${juntar(alertas.map((x) => `${nm(x)} ${x.n}`))}.`,
         pil.length ? `Na comparação com o piloto manual de sete sessões, ${nm(pil[0])} encontrou ${pf.format(pil[0].v)} dos itens e ${nm(pil[pil.length - 1])}, ${pf.format(pil[pil.length - 1].v)}.` : null,
       ]);
-      lista("Cautelas", [
+      // cautelas: vão para o botão «?» do quadro (p.nota)
+      [
         "O DeepSeek rodou na versão padrão e os demais na versão de desempenho alto: as diferenças misturam modelo e configuração e não devem ser lidas como ranking dos modelos.",
-        "O consolidado nasceu da união dos próprios modelos; a cobertura mede contribuição para o conjunto, não acerto contra um gabarito independente. A comparação com o piloto manual de sete sessões depende da confirmação de que o piloto foi feito sem ver as saídas dos modelos.",
+        "O consolidado nasceu da união dos próprios modelos; a cobertura mede contribuição para o conjunto, não acerto contra um gabarito independente. A validação humana vem do piloto manual de sete sessões, codificado por duas pessoas.",
         `Versões dos modelos: ${(L.versoes_registradas || []).length ? L.versoes_registradas.join(", ") : "não registradas nos arquivos processados (campo versao_modelo vazio)"}; a configuração (alto × padrão) é a informada pela pesquisadora.`,
         "Os números seguem os filtros do topo (dispositivo e amostra).",
-      ]);
+      ].forEach((t) => G.nota(box, t));
     }
   }
 
@@ -982,11 +1011,11 @@
     const est = (d, k) => { const v = R.porDisp(R.sess, d).map((x) => x.nasa[k]).filter((x) => x !== null); return v.length ? { n: v.length, med: mediana(v), q1: quantil(v, 0.25), q3: quantil(v, 0.75), media: media(v), min: Math.min(...v), max: Math.max(...v) } : null; };
     G.intervalo(corpo, { linhas: NASA.map((l) => Object.assign({}, l, { rotulo: l.chave === "desempenho" ? "Desempenho*" : l.rotulo })), series: R.series, min: 1, max: 20, ticks: [1, 5, 10, 15, 20], valor: (l, se) => est(se.chave, l.chave), aria: "Medianas e intervalos interquartis do NASA-TLX" });
     const ext = h("p", { class: "ct-det" }, fig);
-    ext.textContent = "Extremos do instrumento original: «Muito baixa» à esquerda e «Muito alta» à direita nas cinco dimensões de demanda; em Desempenho, «Perfeito» à esquerda e «Fracasso» à direita.";
-    G.tabela(fig, ["Dimensão", "Pergunta (original, traduzida)", "Extremos", "Direção", "Dispositivo", "n", "Mediana", "Q1", "Q3", "Mín.–máx. observados"],
+    ext.textContent = "Extremos do formulário aplicado: 1 = «muito baixo» e 20 = «muito alto» nas seis perguntas. Em Desempenho a pergunta é «Quão bem-sucedido você foi em realizar o que lhe foi pedido?», então valores altos indicam mais sucesso percebido, ao contrário do instrumento original (Perfeito–Fracasso).";
+    G.tabela(fig, ["Dimensão", "Pergunta (formulário aplicado)", "Extremos", "Direção", "Dispositivo", "n", "Mediana", "Q1", "Q3", "Mín.–máx. observados"],
       NASA.flatMap((l) => R.series.map((se) => { const e = est(se.chave, l.chave); return [l.rotulo, l.pergunta, l.extremos, l.direcao, se.rotulo, e ? e.n : 0, e && nf.format(e.med), e && nf.format(e.q1), e && nf.format(e.q3), e ? `${e.min}–${e.max}` : "—"]; })),
       { num: [5, 6, 7, 8, 9], resumo: "Ver tabela: escala, extremos e direção" });
-    G.nota(fig, "O instrumento original tem 21 marcas (0 a 100 em passos de 5); o arquivo traz valores de 1 a 20, então a conversão usada no formulário precisa ser confirmada. *Desempenho: no original, valores altos indicam desempenho percebido pior (fracasso); como a direção do formulário aplicado não está documentada, a dimensão é lida à parte e não há escore composto. A demanda temporal é percepção de pressão de tempo, não tempo medido.");
+    G.nota(fig, "O formulário aplicado usou escala de 1 a 20 (o original tem 21 marcas, de 0 a 100 em passos de 5), com os extremos «muito baixo» e «muito alto» em todas as perguntas. *Desempenho: valores altos = mais sucesso percebido, direção inversa à das outras cinco dimensões; num escore composto (Raw TLX) ela teria de ser invertida (21 − valor). O painel não calcula escore composto. A demanda temporal é percepção de pressão de tempo, não tempo medido.");
 
     // cruzamentos por sessão
     const fig2 = document.getElementById("c-nasa-cruz");
@@ -1066,7 +1095,8 @@
 
   /* ---------- rodapé e aviso (não dependem do filtro) ---------- */
   function cabecalhoRodape() {
-    document.getElementById("rodape").textContent = `Dados gerados em ${D.meta.gerado_em}. Pesquisa de mestrado de Lilian Bencz - Programa de Pós-Graduação em Ciências Geodésicas (UFPR).`;
+    const [ano, mes, dia] = String(D.meta.gerado_em).slice(0, 10).split("-");
+    document.getElementById("rodape").textContent = `Lilian Bencz · Pesquisa vinculada ao PPGCG/UFPR · Última atualização: ${dia}/${mes}/${ano}`;
     document.getElementById("aviso-provisorio").hidden = !D.meta.provisorio;
   }
 
