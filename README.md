@@ -143,7 +143,7 @@ Depois, faça commit do `data/dados.js` novo.
   | Largura da janela (PostHog) | desktop: até 1366 px, 1367–1919 px, 1920 px ou mais; smartphone: até 384 px, 390–402 px, acima de 402 px |
 
   Os cruzamentos são descritivos: os grupos são pequenos e não há teste estatístico.
-- **Dados provisórios.** Os dados quantitativos estão marcados como provisórios na origem. Todas as comparações são descritivas, entre grupos independentes.
+- **Leitura descritiva.** Todas as comparações são descritivas, entre grupos independentes.
 
 ## Privacidade
 

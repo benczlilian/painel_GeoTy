@@ -56,6 +56,6 @@ D = {
                  'i3': 'indício: a fala não sustenta obstáculo (revisão manual)', 'i4': 'indício: fora do intervalo transcrito'},
   'diretrizes': dirs,
 }
-js = '/* Cruzamento fricção × telemetria, gerado de Consolidado_friccoes.xlsx (provisório). */\nwindow.FRIC_TEL = ' + json.dumps(D, ensure_ascii=False, separators=(',', ':')) + ';\n'
+js = '/* Cruzamento fricção × telemetria, gerado de Consolidado_friccoes.xlsx. */\nwindow.FRIC_TEL = ' + json.dumps(D, ensure_ascii=False, separators=(',', ':')) + ';\n'
 open(out, 'w', encoding='utf-8').write(js)
 print(len(eps), len(seqs), len(dirs), len(js))

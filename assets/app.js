@@ -174,7 +174,7 @@
       { rotulo: "Interação esperada observada", f: (d) => { const t = R.porDisp(R.tarefas, d).filter((x) => x.inter === "sim" || x.inter === "não"); const n = t.filter((x) => x.inter === "sim").length; return { v: pct(n, t.length), base: `${n}/${t.length} tarefas observáveis` }; } },
       { rotulo: "Mediana do tempo de conclusão", f: (d) => { const T = R.porDisp(R.tarefas, d); const v = T.filter(tempoValido).map((x) => x.tc); const m = mediana(v); return { v: m === null ? "—" : nf.format(Math.round(m)) + " s", base: `${v.length} de ${T.filter((x) => x.res === "completo").length} conclusões com tempo válido` }; } },
       { rotulo: "Sessões com fricção grave", f: (d) => { const s = R.porDisp(R.sess, d); const g = new Set(R.porDisp(R.epis, d).filter((e) => e.imp === "grave").map((e) => e.s)); return { v: pct(g.size, s.length), base: `${g.size}/${s.length} sessões com ≥1 episódio grave` }; } },
-      { rotulo: "Avaliação global positiva", f: (d) => { const s = R.porDisp(R.sess, d); const n = s.filter((x) => x.sat.status === "avaliação global" && x.sat.pol === "positiva").length; return { v: pct(n, s.length), base: `${n}/${s.length} sessões` }; } },
+      { rotulo: "Avaliação global positiva", f: (d) => { const s = R.porDisp(R.sess, d); const g = s.filter((x) => x.sat.status === "avaliação global"); const n = g.filter((x) => x.sat.pol === "positiva").length; return { v: pct(n, g.length), base: `${n}/${g.length} sessões com avaliação global` }; } },
       { rotulo: "Recarregamento da página (PostHog)", f: (d) => { const s = R.porDisp(R.sess, d).filter(phAlinhado); const n = s.filter((x) => x.ph.recargas > 0).length; return { v: s.length ? pct(n, s.length) : "—", base: `${n}/${s.length} sessões com PostHog alinhado` }; } },
       { rotulo: "Frustração (NASA-TLX, mediana)", f: (d) => { const v = R.porDisp(R.sess, d).map((x) => x.nasa.frustracao); const m = mediana(v); return { v: m === null ? "—" : nf.format(m), base: "escala 1–20; maior = mais frustração" }; } },
     ];
@@ -260,7 +260,7 @@
       barraMini(b, X.conc.N ? X.conc.n / X.conc.N : 0, se.classe);
       h("p", { class: "ct-det" }, b, `Não alcançadas: ${X.conc.nao}${X.conc.puladas ? ` (${X.conc.puladas} pulada${X.conc.puladas > 1 ? "s" : ""})` : ""} · indeterminadas: ${X.conc.indet} · com ajuda: ${X.conc.ajuda}`);
 
-      b = blocoComp(col, "Interação esperada", "vídeo e roteiro");
+      b = blocoComp(col, "Interação esperada", "telemetria");
       linhaValor(b, X.inter.N ? pct(X.inter.n, X.inter.N) : "—", `observada em ${X.inter.n} de ${X.inter.N} tarefas que permitiam observá-la`);
       barraMini(b, X.inter.N ? X.inter.n / X.inter.N : 0, se.classe);
       h("p", { class: "ct-det" }, b, X.inter.naoObs ? `${X.inter.naoObs} tarefa${X.inter.naoObs > 1 ? "s" : ""} sem condição de observação (fora do denominador).` : "Todas as tarefas permitiam observação.");
@@ -278,7 +278,7 @@
       h("p", { class: "ct-det" }, b, `Todas as ações registradas na tarefa: ${X.todas[0] + X.todas[1] + X.todas[2]} (${txtFonte(X.todas)}). Sessões com JS: ${X.js}/${X.S.length}; com PostHog alinhado: ${X.phA}/${X.S.length}.`);
       if (tk.chave === "T6") {
         const ouv = X.inter;
-        h("p", { class: "ct-alerta" }, b, `Limitação de captura: o controle de áudio quase não gera evento na telemetria. ${pct(X.tel.com, X.tel.cob)} aqui não significa que o áudio não foi ouvido; a reprodução e o retorno ao início foram observados no vídeo/roteiro em ${ouv.n} de ${ouv.N} tarefas.`);
+        h("p", { class: "ct-alerta" }, b, `Limitação de captura: o controle de áudio quase não gera evento na telemetria. ${pct(X.tel.com, X.tel.cob)} aqui não significa que o áudio não foi ouvido; a interação esperada da T6 é o comando de retorno ao início, registrado pela telemetria em ${ouv.n} de ${ouv.N} tarefas.`);
       }
       if (X.rec.length) h("p", { class: "ct-det" }, b, `Recarga da página durante esta tarefa: ${X.rec.length} de ${X.phA} sessões com PostHog alinhado (${X.rec.map((x) => `${x.id}: ${((x.ph.recargas_efeito || {})[tk.chave] || []).join(", ") || "efeito não determinado"}`).join("; ")}).`);
 
@@ -329,8 +329,8 @@
       item(`${se.rotulo}, pessoas com ${tk.padrao}: ${X.cruz.fc} concluíram e ${X.cruz.fn} não; sem ${tk.padrao}: ${X.cruz.sc} concluíram e ${X.cruz.sn} não. Contagens agregadas iguais não identificam as mesmas pessoas.`);
     }
     if (tk.chave === "T3") item("Não há episódio consolidado sobre a distância citada no texto (o capítulo menciona cerca de 38 km de adutoras entre a represa e o reservatório). Os trechos de transcrição que discutem a posição do reservatório estão no arquivo de revisão, sem fala no painel.");
-    if (tk.chave === "T6") item("Na T6 a interação esperada vem do vídeo/roteiro; a telemetria de áudio é incompleta e não serve para afirmar ausência de reprodução.");
-    item("Leitura descritiva: diferenças de frequência não foram testadas nesta página; a análise inferencial está em revisão.");
+    if (tk.chave === "T6") item("Na T6 a interação esperada é o comando de retorno ao início; a telemetria de áudio é incompleta e não serve para afirmar ausência de reprodução.");
+    item("Leitura descritiva: diferenças de frequência não foram testadas nesta página.");
 
     // resumo das seis tarefas
     const fig = document.getElementById("c-resumo-tarefas");
@@ -397,7 +397,7 @@
     G.nota(fig, "Denominador: todas as tarefas do recorte. «Puladas» e «impedidas» estão contidas nas não alcançadas e indeterminadas, conforme o estrato de origem.");
 
     const fig2 = document.getElementById("c-interacao");
-    const corpo2 = G.cartao(fig2, { titulo: "Interação esperada", sub: "Uso do controle previsto em cada tarefa (zoom, imagem, Ver mapa, camadas, áudio), em todas as tarefas do recorte: cor cheia = usou; cinza = não usou; tracejado = não dava para observar no vídeo ou no roteiro. O rótulo traz o uso entre as tarefas observáveis e quantas não eram observáveis." });
+    const corpo2 = G.cartao(fig2, { titulo: "Interação esperada", sub: "Uso do controle previsto em cada tarefa (zoom, imagem, Ver mapa, camadas, retorno ao início), em todas as tarefas do recorte: cor cheia = usou; cinza = não usou; tracejado = a telemetria não permitia observar. O rótulo traz o uso entre as tarefas observáveis e quantas não eram observáveis." });
     const SEG_INT = [
       { chave: "sim", rotulo: "Usou", estilo: "cheio" },
       { chave: "nao", rotulo: "Não usou", estilo: "cinza" },
@@ -425,7 +425,7 @@
       l2.push([tk.rotulo, se.rotulo, t.filter((x) => x.inter === "sim").length, t.filter((x) => x.inter === "não").length, t.filter((x) => x.inter === "não observável").length]);
     }
     G.tabela(fig2, ["Tarefa", "Dispositivo", "Sim", "Não", "Não observável"], l2, { num: [2, 3, 4] });
-    G.nota(fig2, "As barras somam todas as tarefas do recorte. O percentual do rótulo e do «?» usa só as tarefas em que a interação era observável (usou + não usou), como o indicador da visão geral. Em 11 tarefas elegíveis a telemetria não registrou o controle esperado, ou faltou a janela da tarefa: nelas a interação foi decidida pelo roteiro (concluída = usou o controle; não concluída = não usou), em 16/12/2026.");
+    G.nota(fig2, "As barras somam todas as tarefas do recorte. O percentual do rótulo e do «?» usa só as tarefas em que a interação era observável (usou + não usou), como o indicador da visão geral. Fonte: eventos de telemetria na janela da tarefa. Sensibilidade, somando a anotação do roteiro em tarefas sem registro: " + R.series.map((se) => { const t = R.porDisp(R.tarefas, se.chave).map((x) => x.inter_rot || x.inter).filter((v) => v === "sim" || v === "não"); return `${se.rotulo} ${t.filter((v) => v === "sim").length}/${t.length}`; }).join("; ") + ". Essas anotações coincidem com o desfecho da própria tarefa e, por isso, não integram o indicador principal.");
 
     /*const fig3 = document.getElementById("c-condicional");
     fig3.replaceChildren();
@@ -518,7 +518,7 @@
   /* ---------- Interações (telemetria) ---------- */
   function interacoes(R) {
     const fig = document.getElementById("c-telemetria");
-    const corpo = G.cartao(fig, { titulo: "Tarefas com ao menos uma ação de cada tipo", sub: "Proporção das tarefas com cobertura da fonte em que a ação foi registrada pela telemetria (JavaScript do Story Map e PostHog). Toque numa célula para ver a quantidade de ações e a fonte.", extraLegenda: [["contorno", "interação esperada na tarefa (observada no vídeo/roteiro na seção Eficácia)"]] });
+    const corpo = G.cartao(fig, { titulo: "Tarefas com ao menos uma ação de cada tipo", sub: "Proporção das tarefas com cobertura da fonte em que a ação foi registrada pela telemetria (JavaScript do Story Map e PostHog). Toque numa célula para ver a quantidade de ações e a fonte.", extraLegenda: [["contorno", "interação esperada na tarefa (registrada na telemetria, como na seção Eficácia)"]] });
     const wrap = h("div", { class: "grade" }, corpo);
     const linhasTab = [];
     const ROTW = 170;
@@ -567,8 +567,8 @@
     });
     G.tabela(fig, ["Ação (telemetria)", "Ações no recorte", "Só JavaScript", "Só PostHog", "Nas duas fontes"], fontes, { num: [1, 2, 3, 4], resumo: "Ver tabela: fonte de cada ação registrada" });
     const ex = h("div", { class: "explica" }, fig);
-    h("p", {}, ex, "Três origens: (1) JavaScript do Story Map (eventos de clique, camada, imagem, pin, áudio); (2) PostHog (autocaptura de cliques e cargas da página); (3) revisão do vídeo e do roteiro — de onde vêm a eficácia e a interação esperada. A telemetria conta ações; a interação esperada conta tarefas em que a ação prevista foi observada.");
-    const t6 = R.series.map((se) => { const T = R.porDisp(R.tarefas, se.chave).filter((x) => x.t === "T6"); const X = C.telemetria(T, "audio"), I = C.interacao(T); return `${se.rotulo}: telemetria de áudio ${pct(X.com, X.cob)} (${X.com}/${X.cob}); interação esperada observada no vídeo/roteiro ${I.n}/${I.N}`; });
+    h("p", {}, ex, "Três origens: (1) JavaScript do Story Map (eventos de clique, camada, imagem, pin, áudio); (2) PostHog (autocaptura de cliques e cargas da página); (3) roteiro de observação, de onde vem a eficácia. A interação esperada é calculada a partir dos eventos de telemetria do controle previsto em cada tarefa. A telemetria conta ações; a interação esperada conta tarefas em que a ação prevista foi observada.");
+    const t6 = R.series.map((se) => { const T = R.porDisp(R.tarefas, se.chave).filter((x) => x.t === "T6"); const X = C.telemetria(T, "audio"), I = C.interacao(T); return `${se.rotulo}: telemetria de áudio ${pct(X.com, X.cob)} (${X.com}/${X.cob}); retorno ao início registrado ${I.n}/${I.N}`; });
     h("p", {}, ex, `*Áudio na T6 — limitação de captura: o player de áudio quase não gera evento na telemetria. ${t6.join(" · ")}. Um valor de 0% aqui não indica ausência de reprodução.`);
     G.nota(fig, "Proporção = tarefas com ≥1 ação ÷ tarefas cobertas pela fonte. «Sem cobertura» (célula cinza, «—») é diferente de zero ação: a fonte não registrou aquela tarefa. Zoom por gesto (pinça, roda do mouse) e rolagem não são instrumentados.");
   }
@@ -907,7 +907,7 @@
           const sobre = continua.length ? `; a queda é contínua da 1ª à 3ª em ${juntar(continua.map((m) => m.rotulo))}` : "; em nenhum a queda é contínua ao longo do lote";
           return caiLote.length ? `${base} (até ${pf.format(maior)} a menos)${sobre}. Isso descreve quantidade, não precisão: a queda não permite concluir que a 3ª sessão foi lida com menos precisão. O reprocessamento individual está pendente; a ordem no lote é alfabética pelo código.` : `${base}.`;
         })(),
-        `Os padrões mais visíveis no vídeo e na fala, como mapa bloqueado (P03) e topônimos ilegíveis (P06), têm cobertura alta em todos; as diferenças aparecem nos padrões mais sutis, como enunciado (P16), volume de texto (P19) e parques e rios (P12).`,
+        `Os padrões mais explícitos na fala, como mapa bloqueado (P03) e topônimos ilegíveis (P06), têm cobertura alta em todos; as diferenças aparecem nos padrões mais sutis, como enunciado (P16), volume de texto (P19) e parques e rios (P12).`,
       ]);
       lista("Diferenças", [
         `Volume: ${nm(vol[0])} devolveu ${nf.format(vol[0].v)} candidatos por sessão; ${nm(vol[vol.length - 1])}, ${nf.format(vol[vol.length - 1].v)}.`,
@@ -1093,11 +1093,10 @@
     }
   }
 
-  /* ---------- rodapé e aviso (não dependem do filtro) ---------- */
+  /* ---------- rodapé (não depende do filtro) ---------- */
   function cabecalhoRodape() {
-    const [ano, mes, dia] = String(D.meta.gerado_em).slice(0, 10).split("-");
-    document.getElementById("rodape").textContent = `Lilian Bencz · Pesquisa vinculada ao PPGCG/UFPR · Última atualização: ${dia}/${mes}/${ano}`;
-    document.getElementById("aviso-provisorio").hidden = !D.meta.provisorio;
+    const br = (v) => String(v).slice(0, 10).split("-").reverse().join("/");
+    document.getElementById("rodape").textContent = `Lilian Bencz · Pesquisa vinculada ao PPGCG/UFPR · Última atualização: ${br(D.meta.revisado_em || D.meta.gerado_em)} · base gerada em ${br(D.meta.gerado_em)}`;
   }
 
   /* ---------- Perfil dos participantes × métricas ---------- */
@@ -1119,7 +1118,7 @@
     { chave: "interacao", rotulo: "Interação esperada observada", tipo: "pct", f: (S, T) => { const o = T.filter((x) => x.inter === "sim" || x.inter === "não"); const n = o.filter((x) => x.inter === "sim").length; return o.length ? { v: n / o.length, texto: frac(n, o.length), base: `${o.length} tarefas observáveis` } : null; } },
     { chave: "grave", rotulo: "Sessões com fricção grave", tipo: "pct", f: (S, T, E) => { const g = new Set(E.filter((e) => e.imp === "grave").map((e) => e.s)); return S.length ? { v: g.size / S.length, texto: frac(g.size, S.length), base: `${S.length} sessões` } : null; } },
     { chave: "episodios", rotulo: "Episódios de fricção por sessão", tipo: "num", f: (S, T, E) => (S.length ? { v: E.length / S.length, texto: `${nf.format(E.length / S.length)} · n ${S.length}`, base: `${S.length} sessões` } : null) },
-    { chave: "satisf", rotulo: "Avaliação global positiva", tipo: "pct", f: (S) => { const n = S.filter((x) => x.sat.status === "avaliação global" && x.sat.pol === "positiva").length; return S.length ? { v: n / S.length, texto: frac(n, S.length), base: `${S.length} sessões` } : null; } },
+    { chave: "satisf", rotulo: "Avaliação global positiva", tipo: "pct", f: (S) => { const g = S.filter((x) => x.sat.status === "avaliação global"); const n = g.filter((x) => x.sat.pol === "positiva").length; return g.length ? { v: n / g.length, texto: frac(n, g.length), base: `${g.length} sessões com avaliação global` } : null; } },
     { chave: "mental", rotulo: "NASA-TLX mental (mediana)", tipo: "nasa", f: (S) => nasaMed(S, "mental") },
     { chave: "esforco", rotulo: "NASA-TLX esforço (mediana)", tipo: "nasa", f: (S) => nasaMed(S, "esforco") },
     { chave: "frustracao", rotulo: "NASA-TLX frustração (mediana)", tipo: "nasa", f: (S) => nasaMed(S, "frustracao") },
