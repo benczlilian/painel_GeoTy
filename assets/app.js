@@ -169,7 +169,7 @@
     const box = document.getElementById("kpis");
     box.replaceChildren();
     const defs = [
-      { rotulo: "Sessões", f: (d) => { const n = R.porDisp(R.sess, d).length; return { v: String(n), base: estado.amostra === "todas" ? "todas as sessões coletadas" : "sessões elegíveis" }; } },
+      { rotulo: "Sessões", f: (d) => { const n = R.porDisp(R.sess, d).length; return { v: String(n), base: estado.amostra === "todas" ? "todas as sessões válidas" : "sessões elegíveis" }; } },
       { rotulo: "Tarefas concluídas", f: (d) => { const t = R.porDisp(R.tarefas, d); const n = t.filter((x) => x.res === "completo").length; return { v: pct(n, t.length), base: `${n}/${t.length} tarefas` }; } },
       { rotulo: "Interação esperada observada", f: (d) => { const t = R.porDisp(R.tarefas, d).filter((x) => x.inter === "sim" || x.inter === "não"); const n = t.filter((x) => x.inter === "sim").length; return { v: pct(n, t.length), base: `${n}/${t.length} tarefas observáveis` }; } },
       { rotulo: "Mediana do tempo de conclusão", f: (d) => { const T = R.porDisp(R.tarefas, d); const v = T.filter(tempoValido).map((x) => x.tc); const m = mediana(v); return { v: m === null ? "—" : nf.format(Math.round(m)) + " s", base: `${v.length} de ${T.filter((x) => x.res === "completo").length} conclusões com tempo válido` }; } },
